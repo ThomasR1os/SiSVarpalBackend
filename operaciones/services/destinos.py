@@ -179,8 +179,7 @@ def reprogramar_destino(destino, fecha):
     with transaction.atomic():
         _desvincular_si_cambia_fecha(destino, fecha)
         destino.fecha = fecha
-        destino.reprogramacion_pendiente = False
-        destino.save(update_fields=["fecha", "reprogramacion_pendiente", "actualizado_en"])
+        destino.save(update_fields=["fecha", "actualizado_en"])
     return destino
 
 
@@ -208,6 +207,16 @@ def validar_imagenes(archivos, obligatorias=True):
             raise ValidationError({"fotos": ["Cada archivo debe ser una imagen JPG, PNG o WEBP."]})
 
 
+def _motivo_del_resultado(resultado, motivo, mensaje):
+    if resultado == Destino.Estado.FALLIDO:
+        if motivo is None or not motivo.activo:
+            raise ValidationError({"motivo_id": [mensaje]})
+        return motivo
+    if resultado == Destino.Estado.REPROGRAMADO and motivo is not None and motivo.activo:
+        return motivo
+    return None
+
+
 def cerrar_destino(
     *,
     destino,
@@ -223,18 +232,14 @@ def cerrar_destino(
 
     if destino.estado not in {Destino.Estado.EN_PROCESO, Destino.Estado.PENDIENTE}:
         raise ValidationError({"detail": "Solo se cierra un destino en proceso o pendiente de evidencias."})
-    if resultado not in {Destino.Estado.EXITOSO, Destino.Estado.FALLIDO}:
-        raise ValidationError({"resultado": ["El resultado debe ser EXITOSO o FALLIDO."]})
+    if resultado not in {Destino.Estado.EXITOSO, Destino.Estado.FALLIDO, Destino.Estado.REPROGRAMADO}:
+        raise ValidationError({"resultado": ["El resultado debe ser EXITOSO, FALLIDO o REPROGRAMADO."]})
     if hora_fin_descarga < hora_inicio_descarga:
         raise ValidationError(
             {"hora_fin_descarga": ["La hora de fin de descarga no puede ser anterior al inicio."]}
         )
-    validar_imagenes(fotos)
-    if resultado == Destino.Estado.FALLIDO:
-        if motivo is None or not motivo.activo:
-            raise ValidationError({"motivo_id": ["El motivo es obligatorio cuando el destino falla."]})
-    else:
-        motivo = None
+    validar_imagenes(fotos, obligatorias=resultado != Destino.Estado.REPROGRAMADO)
+    motivo = _motivo_del_resultado(resultado, motivo, "El motivo es obligatorio cuando el destino falla.")
     ahora = timezone.now()
     with transaction.atomic():
         destino.estado = resultado
@@ -288,15 +293,17 @@ def corregir_cierre(*, destino, resultado, motivo, observacion, fotos, eliminar_
 
     from operaciones.models import Evidencia
 
-    if destino.estado not in {Destino.Estado.EXITOSO, Destino.Estado.FALLIDO, Destino.Estado.PENDIENTE}:
+    corregibles = {
+        Destino.Estado.EXITOSO,
+        Destino.Estado.FALLIDO,
+        Destino.Estado.REPROGRAMADO,
+        Destino.Estado.PENDIENTE,
+    }
+    if destino.estado not in corregibles:
         raise ValidationError({"detail": "Solo se corrige un destino cerrado o pendiente de evidencias."})
-    if resultado not in {Destino.Estado.EXITOSO, Destino.Estado.FALLIDO, Destino.Estado.PENDIENTE}:
-        raise ValidationError({"resultado": ["El resultado debe ser EXITOSO, FALLIDO o PENDIENTE."]})
-    if resultado == Destino.Estado.FALLIDO:
-        if motivo is None or not motivo.activo:
-            raise ValidationError({"motivo_id": ["Seleccione un motivo activo."]})
-    else:
-        motivo = None
+    if resultado not in corregibles:
+        raise ValidationError({"resultado": ["El resultado debe ser EXITOSO, FALLIDO, REPROGRAMADO o PENDIENTE."]})
+    motivo = _motivo_del_resultado(resultado, motivo, "Seleccione un motivo activo.")
     validar_imagenes(fotos, obligatorias=False)
     actuales = list(destino.evidencias.all())
     ids_actuales = {evidencia.id for evidencia in actuales}
@@ -308,7 +315,7 @@ def corregir_cierre(*, destino, resultado, motivo, observacion, fotos, eliminar_
     if ajenos:
         raise ValidationError({"eliminar": ["Hay fotos que no pertenecen a este destino."]})
     quedan = len(actuales) - len(quitar) + len(fotos)
-    if resultado != Destino.Estado.PENDIENTE and quedan < 1:
+    if resultado not in {Destino.Estado.PENDIENTE, Destino.Estado.REPROGRAMADO} and quedan < 1:
         raise ValidationError({"fotos": ["Debe quedar al menos una evidencia."]})
     if quedan > settings.FOTOS_MAXIMAS_POR_CIERRE:
         raise ValidationError({"fotos": [f"Puede dejar hasta {settings.FOTOS_MAXIMAS_POR_CIERRE} fotos."]})

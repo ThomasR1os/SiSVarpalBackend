@@ -52,9 +52,6 @@ class DestinoSerializer(serializers.ModelSerializer):
             "motivo_id",
             "motivo_descripcion",
             "observacion_cierre",
-            "reprogramacion_pendiente",
-            "fecha_anterior",
-            "motivo_reprogramacion",
             "ruta_id",
             "hora_inicio_descarga",
             "hora_fin_descarga",
@@ -353,7 +350,12 @@ class TrasladoConductorSerializer(serializers.Serializer):
 
 class CorregirCierreSerializer(serializers.Serializer):
     resultado = serializers.ChoiceField(
-        choices=[Destino.Estado.EXITOSO, Destino.Estado.FALLIDO, Destino.Estado.PENDIENTE]
+        choices=[
+            Destino.Estado.EXITOSO,
+            Destino.Estado.FALLIDO,
+            Destino.Estado.REPROGRAMADO,
+            Destino.Estado.PENDIENTE,
+        ]
     )
     motivo_id = serializers.PrimaryKeyRelatedField(
         source="motivo",
@@ -364,18 +366,15 @@ class CorregirCierreSerializer(serializers.Serializer):
     observacion = serializers.CharField(required=False, allow_blank=True)
 
 
-class SolicitudReprogramacionSerializer(serializers.Serializer):
-    fecha = serializers.DateField()
-    motivo = serializers.CharField(max_length=500)
-
-
 class GeoreferenciaSerializer(serializers.Serializer):
     latitud = CoordenadaField()
     longitud = CoordenadaField()
 
 
 class CierreSerializer(serializers.Serializer):
-    resultado = serializers.ChoiceField(choices=[Destino.Estado.EXITOSO, Destino.Estado.FALLIDO])
+    resultado = serializers.ChoiceField(
+        choices=[Destino.Estado.EXITOSO, Destino.Estado.FALLIDO, Destino.Estado.REPROGRAMADO]
+    )
     motivo_id = serializers.PrimaryKeyRelatedField(
         source="motivo",
         queryset=Motivo.objects.filter(activo=True),

@@ -22,6 +22,7 @@ class Destino(models.Model):
         PENDIENTE = "PENDIENTE", "Pendiente"
         EXITOSO = "EXITOSO", "Exitoso"
         FALLIDO = "FALLIDO", "Fallido"
+        REPROGRAMADO = "REPROGRAMADO", "Reprogramado"
 
     cliente = models.ForeignKey("catalogos.Cliente", on_delete=models.PROTECT, related_name="destinos")
     fecha = models.DateField()
@@ -55,9 +56,6 @@ class Destino(models.Model):
         related_name="destinos",
     )
     observacion_cierre = models.TextField(blank=True)
-    reprogramacion_pendiente = models.BooleanField(default=False)
-    fecha_anterior = models.DateField(null=True, blank=True)
-    motivo_reprogramacion = models.TextField(blank=True)
     creado_por = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
