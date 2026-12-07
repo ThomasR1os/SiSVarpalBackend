@@ -75,6 +75,10 @@ def preparar_destino(cliente, datos, permitir_fecha_pasada=False):
     else:
         _validar_punto_servicio(datos)
     datos["codigo_externo"] = str(datos["codigo_externo"]).strip()
+    campana = str(datos.get("campana") or "").strip()
+    if len(campana) > 255:
+        raise ValidationError({"campana": ["La campaña no puede superar 255 caracteres."]})
+    datos["campana"] = campana
     datos.setdefault("referencia", "")
     datos.setdefault("observaciones", "")
     datos.setdefault("datos_extra", {})
@@ -135,6 +139,7 @@ def actualizar_destino(destino, datos):
         "latitud": destino.latitud,
         "longitud": destino.longitud,
         "motivo_servicio": destino.motivo_servicio,
+        "campana": destino.campana,
         "observaciones": destino.observaciones,
         "datos_extra": destino.datos_extra,
     }

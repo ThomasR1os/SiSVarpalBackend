@@ -20,6 +20,7 @@ CAMPOS_MAPEABLES = {
     "fecha",
     "tipo_servicio",
     "motivo_servicio",
+    "campana",
     "documento_receptor",
     "nombre_receptor",
     "apellido_receptor",

@@ -45,6 +45,7 @@ class Destino(models.Model):
     latitud = models.DecimalField(max_digits=18, decimal_places=15)
     longitud = models.DecimalField(max_digits=18, decimal_places=15)
     motivo_servicio = models.TextField()
+    campana = models.CharField("campaña", max_length=255, blank=True, default="")
     observaciones = models.TextField(blank=True)
     datos_extra = models.JSONField(default=dict, blank=True)
     estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.NO_INICIADO)

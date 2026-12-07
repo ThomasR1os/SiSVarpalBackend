@@ -5,9 +5,9 @@ from operaciones.models import Destino, Evidencia, Notificacion, Posicion, Ruta,
 
 @admin.register(Destino)
 class DestinoAdmin(admin.ModelAdmin):
-    list_display = ("codigo_externo", "cliente", "fecha", "tipo_servicio", "estado")
+    list_display = ("codigo_externo", "campana", "cliente", "fecha", "tipo_servicio", "estado")
     list_filter = ("estado", "tipo_servicio", "fecha")
-    search_fields = ("codigo_externo", "nombre_receptor")
+    search_fields = ("codigo_externo", "campana", "nombre_receptor")
 
 
 @admin.register(Ruta)

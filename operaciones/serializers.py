@@ -46,6 +46,7 @@ class DestinoSerializer(serializers.ModelSerializer):
             "latitud",
             "longitud",
             "motivo_servicio",
+            "campana",
             "observaciones",
             "datos_extra",
             "estado",
@@ -95,6 +96,7 @@ class DestinoWriteSerializer(serializers.Serializer):
     latitud = CoordenadaField(required=False, allow_null=True)
     longitud = CoordenadaField(required=False, allow_null=True)
     motivo_servicio = serializers.CharField()
+    campana = serializers.CharField(required=False, allow_blank=True, max_length=255)
     observaciones = serializers.CharField(required=False, allow_blank=True)
     datos_extra = serializers.JSONField(required=False)
 
@@ -112,6 +114,7 @@ class ParadaSerializer(serializers.Serializer):
     orden = serializers.IntegerField()
     destino_id = serializers.IntegerField()
     codigo_externo = serializers.CharField(source="destino.codigo_externo")
+    campana = serializers.CharField(source="destino.campana")
     tipo_servicio = serializers.CharField(source="destino.tipo_servicio")
     estado = serializers.CharField(source="destino.estado")
     direccion = serializers.CharField(source="destino.direccion")

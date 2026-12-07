@@ -56,7 +56,7 @@ class DestinoFilter(django_filters.FilterSet):
 
     class Meta:
         model = Destino
-        fields = ["cliente", "fecha", "estado", "tipo_servicio"]
+        fields = ["cliente", "fecha", "estado", "tipo_servicio", "campana"]
 
     def filtrar_sin_ruta(self, queryset, name, value):
         if value:
@@ -66,7 +66,7 @@ class DestinoFilter(django_filters.FilterSet):
 
 class DestinoViewSet(viewsets.ModelViewSet):
     filterset_class = DestinoFilter
-    search_fields = ["codigo_externo", "nombre_receptor", "apellido_receptor", "direccion"]
+    search_fields = ["codigo_externo", "campana", "nombre_receptor", "apellido_receptor", "direccion"]
     ordering_fields = ["fecha", "id", "codigo_externo"]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
@@ -383,6 +383,7 @@ def armar_seguimiento(ruta, usuario):
                 "orden": parada.orden,
                 "destino_id": parada.destino_id,
                 "codigo_externo": parada.destino.codigo_externo,
+                "campana": parada.destino.campana,
                 "estado": parada.destino.estado,
                 "direccion": parada.destino.direccion,
                 "distrito": parada.destino.distrito,

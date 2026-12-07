@@ -203,6 +203,7 @@ def proponer_ruta(*, cliente, fecha, base_origen, base_final, destinos):
                 "orden": orden,
                 "destino_id": destino.id,
                 "codigo_externo": destino.codigo_externo,
+                "campana": destino.campana,
                 "direccion": destino.direccion,
                 "distrito": destino.distrito,
                 "latitud": coordenada_texto(destino.latitud),

@@ -449,6 +449,8 @@ El administrador crea, edita, reprograma, importa y elimina. Solo se edita o eli
 
 En un traslado, `sede_id` es obligatorio y la dirección y las coordenadas salen de la sede. En los otros tipos, dirección, distrito, receptor y coordenadas son obligatorios.
 
+`campana` es texto opcional de hasta 255 caracteres. Si no se envía, queda vacío. Se puede filtrar con `?campana=` y buscar con `?search=`.
+
 ### POST `/api/destinos/`
 
 ```json
@@ -468,6 +470,7 @@ En un traslado, `sede_id` es obligatorio y la dirección y las coordenadas salen
   "latitud": "-12.1",
   "longitud": "-77.04",
   "motivo_servicio": "Pedido del cliente",
+  "campana": "Campaña Norte",
   "observaciones": "",
   "datos_extra": {}
 }
@@ -491,6 +494,7 @@ En un traslado, `sede_id` es obligatorio y la dirección y las coordenadas salen
   "latitud": "-12.1",
   "longitud": "-77.04",
   "motivo_servicio": "Pedido del cliente",
+  "campana": "Campaña Norte",
   "observaciones": "",
   "datos_extra": {},
   "estado": "NO_INICIADO",
@@ -557,7 +561,9 @@ El resto de campos del destino viaja igual.
 
 Descarga `plantilla_destinos.xlsx`. Columnas:
 
-`codigo_externo`, `fecha`, `tipo_servicio`, `motivo_servicio`, `documento_receptor`, `nombre_receptor`, `apellido_receptor`, `telefono_receptor`, `direccion`, `distrito`, `referencia`, `latitud`, `longitud`, `observaciones`, `codigo_sede`.
+`codigo_externo`, `fecha`, `tipo_servicio`, `motivo_servicio`, `campana`, `documento_receptor`, `nombre_receptor`, `apellido_receptor`, `telefono_receptor`, `direccion`, `distrito`, `referencia`, `latitud`, `longitud`, `observaciones`, `codigo_sede`.
+
+`campana` es texto opcional, hasta 255 caracteres. Si la columna no viene, el destino queda con campaña vacía.
 
 En `TRASLADO`, `codigo_sede` es obligatorio y las coordenadas salen de la sede. En los demás tipos, latitud y longitud son obligatorias. Una fila sin coordenadas se rechaza y no se crea.
 
@@ -659,6 +665,7 @@ Hasta 4 auxiliares.
       "orden": 1,
       "destino_id": 10,
       "codigo_externo": "G-001",
+      "campana": "Campaña Norte",
       "tipo_servicio": "ENTREGA",
       "estado": "NO_INICIADO",
       "direccion": "Calle Destino 10",
@@ -728,6 +735,7 @@ No guarda nada. Sirve para previsualizar el orden.
       "orden": 1,
       "destino_id": 10,
       "codigo_externo": "G-001",
+      "campana": "Campaña Norte",
       "direccion": "Calle Destino 10",
       "distrito": "Miraflores",
       "latitud": "-12.1",
@@ -834,6 +842,7 @@ Orden de paradas y, si corresponde, el camión.
       "orden": 1,
       "destino_id": 10,
       "codigo_externo": "G-001",
+      "campana": "Campaña Norte",
       "estado": "EN_PROCESO",
       "direccion": "Calle Destino 10",
       "distrito": "Miraflores",
