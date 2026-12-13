@@ -7,8 +7,9 @@ from rest_framework import serializers
 
 from catalogos.models import Cliente, Motivo, Punto, Vehiculo
 from catalogos.serializers import PuntoBreveSerializer, VehiculoBreveSerializer
-from operaciones.models import Destino, Evidencia, Notificacion, Posicion, Ruta
+from operaciones.models import Destino, DestinoProvincia, Evidencia, EvidenciaProvincia, Notificacion, Posicion, Ruta
 from operaciones.services.destinos import actualizar_destino, crear_destino
+from operaciones.services.destinos_provincia import actualizar_destino_provincia, crear_destino_provincia
 from operaciones.services.geo import distancia_de_linea, segundos_de_viaje
 from operaciones.services.rutas import actualizar_ruta, crear_ruta
 from config.coordenadas import CoordenadaField, coordenada_texto
@@ -410,3 +411,102 @@ def _hora_en_lima(instante):
     if timezone.is_naive(instante):
         instante = timezone.make_aware(instante, timezone.get_current_timezone())
     return timezone.localtime(instante).time().replace(microsecond=0)
+
+
+class EvidenciaProvinciaSerializer(serializers.ModelSerializer):
+    archivo = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EvidenciaProvincia
+        fields = ["id", "archivo", "creado_en"]
+
+    def get_archivo(self, obj):
+        url = obj.archivo or ""
+        if url.startswith("http://") or url.startswith("https://"):
+            return url
+        request = self.context.get("request")
+        ruta = url if url.startswith("/") else f"{settings.MEDIA_URL}{url}"
+        if request is None:
+            return ruta
+        return request.build_absolute_uri(ruta)
+
+
+class DestinoProvinciaSerializer(serializers.ModelSerializer):
+    cliente_id = serializers.IntegerField(source="cliente.id", read_only=True)
+    evidencias = EvidenciaProvinciaSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = DestinoProvincia
+        fields = [
+            "id",
+            "cliente_id",
+            "codigo_orden",
+            "fecha",
+            "dni",
+            "nombres",
+            "apellidos",
+            "direccion",
+            "provincia",
+            "departamento",
+            "celular",
+            "descripcion",
+            "campana",
+            "tipo_servicio",
+            "modalidad",
+            "zona",
+            "fecha_recojo_tp",
+            "fecha_recojo_usuario",
+            "fecha_intercambio_usuario",
+            "fecha_entrega",
+            "fecha_entrega_tp",
+            "peso_1",
+            "peso_2",
+            "estatus",
+            "observaciones",
+            "evidencias",
+            "creado_en",
+            "actualizado_en",
+        ]
+
+
+class DestinoProvinciaWriteSerializer(serializers.Serializer):
+    cliente_id = serializers.PrimaryKeyRelatedField(source="cliente", queryset=Cliente.objects.filter(activo=True))
+    codigo_orden = serializers.CharField()
+    fecha = serializers.DateField()
+    dni = serializers.CharField()
+    nombres = serializers.CharField()
+    apellidos = serializers.CharField()
+    direccion = serializers.CharField()
+    provincia = serializers.CharField()
+    departamento = serializers.CharField()
+    celular = serializers.CharField()
+    descripcion = serializers.CharField()
+    campana = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    tipo_servicio = serializers.ChoiceField(choices=DestinoProvincia.TipoServicio.choices)
+    modalidad = serializers.ChoiceField(choices=DestinoProvincia.Modalidad.choices)
+    zona = serializers.ChoiceField(choices=DestinoProvincia.Zona.choices)
+    fecha_recojo_tp = serializers.DateField(required=False, allow_null=True)
+    fecha_recojo_usuario = serializers.DateField(required=False, allow_null=True)
+    fecha_intercambio_usuario = serializers.DateField(required=False, allow_null=True)
+    fecha_entrega = serializers.DateField(required=False, allow_null=True)
+    fecha_entrega_tp = serializers.DateField(required=False, allow_null=True)
+    peso_1 = serializers.DecimalField(max_digits=10, decimal_places=3, required=False, allow_null=True)
+    peso_2 = serializers.DecimalField(max_digits=10, decimal_places=3, required=False, allow_null=True)
+    estatus = serializers.ChoiceField(
+        choices=DestinoProvincia.Estatus.choices,
+        required=False,
+        allow_blank=True,
+    )
+    observaciones = serializers.CharField(required=False, allow_blank=True)
+
+    def create(self, validated_data):
+        cliente = validated_data.pop("cliente")
+        return crear_destino_provincia(
+            cliente=cliente,
+            datos=validated_data,
+            usuario=self.context["request"].user,
+        )
+
+    def update(self, instance, validated_data):
+        validated_data.pop("cliente", None)
+        return actualizar_destino_provincia(instance, validated_data)

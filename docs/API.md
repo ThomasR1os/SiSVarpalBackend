@@ -43,10 +43,10 @@ Los listados responden paginados. `page` empieza en 1. `page_size` admite hasta 
 
 | Rol | Qué ve |
 |---|---|
-| ADMINISTRADOR | Todo. Arma clientes, destinos y rutas. |
+| ADMINISTRADOR | Todo. Arma clientes, destinos, destinos provincia y rutas. |
 | CONDUCTOR | Sus rutas confirmadas. Inicia, envía posición y cierra paradas. |
 | AUXILIAR | Las rutas donde está asignado. Puede cerrar paradas y ver evidencias. No inicia la ruta. |
-| CLIENTE | Destinos y rutas de su RUC, sin borradores. No ve la base final de Varpal ni el tramo de regreso. |
+| CLIENTE | Destinos, destinos provincia y rutas de su RUC, sin borradores. No ve la base final de Varpal ni el tramo de regreso. |
 
 ---
 
@@ -585,6 +585,99 @@ En `TRASLADO`, `codigo_sede` es obligatorio y las coordenadas salen de la sede. 
 ```
 
 `fila` es el número de fila del Excel, contando el encabezado como 1.
+
+---
+
+## Destinos provincia
+
+Registro operativo fuera de Lima. No entra a rutas, no usa GPS ni geocerca. Tabla aparte de los destinos de Lima. Incluye `cliente_id`. Evidencias propias en Cloudinary.
+
+`tipo_servicio`: `ENTREGA`, `RECOJO`, `INTERCAMBIO`.
+
+`modalidad`: `REGULAR`, `EXPRESS`.
+
+`zona`: `RURAL`, `URBANO`.
+
+`estatus` según tipo:
+
+| Tipo | Valores |
+|---|---|
+| ENTREGA | `ENTREGADO`, `RECHAZADO` |
+| RECOJO | `RECOGIDO`, `RECHAZADO` |
+| INTERCAMBIO | `INTERCAMBIADO`, `RECHAZADO` |
+
+Campos operativos por tipo (el resto de fechas/pesos ajenos al tipo se rechazan):
+
+| Tipo | Fechas / pesos |
+|---|---|
+| ENTREGA | `fecha_recojo_tp`, `peso_1`, `fecha_entrega` |
+| RECOJO | `fecha_recojo_usuario`, `peso_1`, `fecha_entrega_tp` |
+| INTERCAMBIO | `fecha_recojo_tp`, `peso_1`, `fecha_intercambio_usuario`, `peso_2`, `fecha_entrega_tp` |
+
+Filtros: `cliente`, `fecha`, `tipo_servicio`, `modalidad`, `zona`, `estatus`, `campana`.
+
+`search`: código, campaña, nombres, apellidos, DNI, dirección, provincia, departamento.
+
+`ordering`: `fecha`, `id`, `codigo_orden`, `estatus`.
+
+Admin crea, edita, elimina y sube evidencias. El cliente solo ve los de su RUC.
+
+### POST `/api/destinos-provincia/`
+
+```json
+{
+  "cliente_id": 1,
+  "codigo_orden": "PV-001",
+  "fecha": "2026-12-13",
+  "dni": "12345678",
+  "nombres": "Ana",
+  "apellidos": "Diaz",
+  "direccion": "Jr. Comercio 100",
+  "provincia": "Huancayo",
+  "departamento": "Junín",
+  "celular": "999999999",
+  "descripcion": "Entrega de equipo",
+  "campana": "Campaña Sur",
+  "tipo_servicio": "ENTREGA",
+  "modalidad": "REGULAR",
+  "zona": "URBANO",
+  "fecha_recojo_tp": "2026-12-10",
+  "peso_1": "1.250",
+  "fecha_entrega": "2026-12-13",
+  "estatus": "ENTREGADO",
+  "observaciones": ""
+}
+```
+
+### GET `/api/destinos-provincia/` y GET `/api/destinos-provincia/{id}/`
+
+La respuesta incluye `evidencias`.
+
+### PATCH `/api/destinos-provincia/{id}/`
+
+### DELETE `/api/destinos-provincia/{id}/`
+
+`204`. También borra las evidencias en Cloudinary.
+
+### GET `/api/destinos-provincia/{id}/evidencias/`
+
+```json
+[
+  {
+    "id": 1,
+    "archivo": "https://res.cloudinary.com/.../varpal/evidencias/provincia/10/foto.png",
+    "creado_en": "2026-12-13T18:40:00.000000Z"
+  }
+]
+```
+
+### POST `/api/destinos-provincia/{id}/evidencias/`
+
+`multipart/form-data`. Solo administrador. Campo `fotos` (uno o más). JPG, PNG o WEBP. Máximo 10 en total por destino.
+
+### DELETE `/api/destinos-provincia/{id}/evidencias/{evidencia_id}/`
+
+`204`. Solo administrador.
 
 ---
 

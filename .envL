@@ -1,0 +1,8 @@
+POSTGRES_CHANNEL_BINDING=require
+POSTGRES_DB=sis_varpal
+POSTGRES_HOST=ep-bold-dew-b4gspz7a-pooler.c-6.us-east-2.aws.neon.tech
+POSTGRES_PASSWORD=npg_u6dw9xQRtZJb
+POSTGRES_PORT=5432
+POSTGRES_SSLMODE=require
+POSTGRES_USER=neondb_owner
+ADMIN_PASSWORD=hPq9I3WYK40FF_kaXTr7U1YI

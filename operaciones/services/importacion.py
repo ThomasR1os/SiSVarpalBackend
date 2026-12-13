@@ -6,10 +6,11 @@ from openpyxl import load_workbook
 from rest_framework.exceptions import ValidationError
 
 from catalogos.models import Cliente, PlantillaImportacion, Punto, Vehiculo
-from operaciones.models import Destino, Ruta
+from operaciones.models import Destino, DestinoProvincia, Ruta
 from usuarios.models import Rol, Usuario
 
 from .destinos import crear_destino
+from .destinos_provincia import crear_destino_provincia
 from .rutas import crear_ruta
 
 ALIAS_TIPO = {
@@ -95,6 +96,23 @@ def _numero(valor):
         Decimal(texto)
     except InvalidOperation as exc:
         raise ValueError("Coordenada inválida.") from exc
+    return texto
+
+
+def _fecha_opcional(valor):
+    if valor is None or _texto(valor) == "":
+        return None
+    return _fecha(valor)
+
+
+def _peso(valor):
+    if valor is None or _texto(valor) == "":
+        return None
+    texto = str(valor).strip().replace(",", ".")
+    try:
+        Decimal(texto)
+    except InvalidOperation as exc:
+        raise ValueError("Peso inválido.") from exc
     return texto
 
 
@@ -184,6 +202,79 @@ def importar_destinos(*, cliente, archivo, usuario):
                 destino = crear_destino(
                     cliente=cliente, datos=payload, usuario=usuario, permitir_fecha_pasada=True
                 )
+            creados.append(destino.id)
+        except (ValidationError, ValueError) as exc:
+            rechazados.append({"fila": numero, "errores": _errores_de(exc)})
+    return {"creados": len(creados), "destinos": creados, "rechazados": rechazados}
+
+
+ALIAS_MODALIDAD = {
+    "REGULAR": DestinoProvincia.Modalidad.REGULAR,
+    "EXPRESS": DestinoProvincia.Modalidad.EXPRESS,
+}
+
+ALIAS_ZONA = {
+    "RURAL": DestinoProvincia.Zona.RURAL,
+    "URBANO": DestinoProvincia.Zona.URBANO,
+}
+
+
+def importar_destinos_provincia(*, cliente, archivo, usuario):
+    encabezados, filas = leer_hoja(archivo)
+    creados = []
+    rechazados = []
+    vistos = set()
+    for numero, valores in enumerate(filas, start=2):
+        if _fila_vacia(valores):
+            continue
+        try:
+            datos, _extra = _columnas(encabezados, valores, {})
+            codigo = _texto(datos.get("codigo_orden"))
+            if not codigo:
+                raise ValidationError({"codigo_orden": ["El código de orden es obligatorio."]})
+            if codigo in vistos:
+                raise ValidationError({"codigo_orden": ["El código está repetido en el archivo."]})
+            vistos.add(codigo)
+            tipo = ALIAS_TIPO.get(_texto(datos.get("tipo_servicio")).upper())
+            if tipo not in {
+                DestinoProvincia.TipoServicio.ENTREGA,
+                DestinoProvincia.TipoServicio.RECOJO,
+                DestinoProvincia.TipoServicio.INTERCAMBIO,
+            }:
+                raise ValidationError({"tipo_servicio": ["Use ENTREGA, RECOJO o INTERCAMBIO."]})
+            modalidad = ALIAS_MODALIDAD.get(_texto(datos.get("modalidad")).upper())
+            if modalidad is None:
+                raise ValidationError({"modalidad": ["Use REGULAR o EXPRESS."]})
+            zona = ALIAS_ZONA.get(_texto(datos.get("zona")).upper())
+            if zona is None:
+                raise ValidationError({"zona": ["Use RURAL o URBANO."]})
+            payload = {
+                "codigo_orden": codigo,
+                "fecha": _fecha(datos.get("fecha")),
+                "dni": _texto(datos.get("dni")),
+                "nombres": _texto(datos.get("nombres")),
+                "apellidos": _texto(datos.get("apellidos")),
+                "celular": _texto(datos.get("celular")),
+                "direccion": _texto(datos.get("direccion")),
+                "provincia": _texto(datos.get("provincia")),
+                "departamento": _texto(datos.get("departamento")),
+                "descripcion": _texto(datos.get("descripcion")),
+                "campana": _texto(datos.get("campana")),
+                "tipo_servicio": tipo,
+                "modalidad": modalidad,
+                "zona": zona,
+                "fecha_recojo_tp": _fecha_opcional(datos.get("fecha_recojo_tp")),
+                "fecha_recojo_usuario": _fecha_opcional(datos.get("fecha_recojo_usuario")),
+                "fecha_intercambio_usuario": _fecha_opcional(datos.get("fecha_intercambio_usuario")),
+                "fecha_entrega": _fecha_opcional(datos.get("fecha_entrega")),
+                "fecha_entrega_tp": _fecha_opcional(datos.get("fecha_entrega_tp")),
+                "peso_1": _peso(datos.get("peso_1")),
+                "peso_2": _peso(datos.get("peso_2")),
+                "estatus": _texto(datos.get("estatus")),
+                "observaciones": _texto(datos.get("observaciones")),
+            }
+            with transaction.atomic():
+                destino = crear_destino_provincia(cliente=cliente, datos=payload, usuario=usuario)
             creados.append(destino.id)
         except (ValidationError, ValueError) as exc:
             rechazados.append({"fila": numero, "errores": _errores_de(exc)})

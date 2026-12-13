@@ -236,3 +236,100 @@ class Notificacion(models.Model):
     class Meta:
         db_table = "notificaciones"
         ordering = ["-creado_en"]
+
+
+class DestinoProvincia(models.Model):
+    class TipoServicio(models.TextChoices):
+        ENTREGA = "ENTREGA", "Entrega"
+        RECOJO = "RECOJO", "Recojo"
+        INTERCAMBIO = "INTERCAMBIO", "Intercambio"
+
+    class Modalidad(models.TextChoices):
+        REGULAR = "REGULAR", "Regular"
+        EXPRESS = "EXPRESS", "Express"
+
+    class Zona(models.TextChoices):
+        RURAL = "RURAL", "Rural"
+        URBANO = "URBANO", "Urbano"
+
+    class Estatus(models.TextChoices):
+        ENTREGADO = "ENTREGADO", "Entregado"
+        RECOGIDO = "RECOGIDO", "Recogido"
+        INTERCAMBIADO = "INTERCAMBIADO", "Intercambiado"
+        RECHAZADO = "RECHAZADO", "Rechazado"
+
+    cliente = models.ForeignKey(
+        "catalogos.Cliente",
+        on_delete=models.PROTECT,
+        related_name="destinos_provincia",
+    )
+    codigo_orden = models.CharField(max_length=60)
+    fecha = models.DateField()
+    dni = models.CharField(max_length=20)
+    nombres = models.CharField(max_length=150)
+    apellidos = models.CharField(max_length=150)
+    direccion = models.CharField(max_length=300)
+    provincia = models.CharField(max_length=120)
+    departamento = models.CharField(max_length=120)
+    celular = models.CharField(max_length=30)
+    descripcion = models.TextField()
+    campana = models.CharField("campaña", max_length=255, blank=True, default="")
+    tipo_servicio = models.CharField(max_length=20, choices=TipoServicio.choices)
+    modalidad = models.CharField(max_length=20, choices=Modalidad.choices)
+    zona = models.CharField(max_length=20, choices=Zona.choices)
+    fecha_recojo_tp = models.DateField(null=True, blank=True)
+    fecha_recojo_usuario = models.DateField(null=True, blank=True)
+    fecha_intercambio_usuario = models.DateField(null=True, blank=True)
+    fecha_entrega = models.DateField(null=True, blank=True)
+    fecha_entrega_tp = models.DateField(null=True, blank=True)
+    peso_1 = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    peso_2 = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    estatus = models.CharField(max_length=20, choices=Estatus.choices, blank=True, default="")
+    observaciones = models.TextField(blank=True, default="")
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="destinos_provincia_creados",
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "destinos_provincia"
+        verbose_name = "destino provincia"
+        verbose_name_plural = "destinos provincia"
+        ordering = ["-fecha", "-id"]
+        indexes = [
+            models.Index(fields=["cliente", "fecha"]),
+            models.Index(fields=["cliente", "estatus"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["cliente", "codigo_orden"],
+                name="uniq_destino_provincia_codigo_cliente",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.codigo_orden} {self.direccion}"
+
+
+class EvidenciaProvincia(models.Model):
+    destino = models.ForeignKey(
+        DestinoProvincia,
+        on_delete=models.CASCADE,
+        related_name="evidencias",
+    )
+    subido_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name="evidencias_provincia",
+    )
+    archivo = models.URLField(max_length=1000)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "evidencias_provincia"
+        ordering = ["creado_en"]

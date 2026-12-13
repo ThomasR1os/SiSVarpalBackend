@@ -13,7 +13,7 @@ from catalogos.views import (
     PuntoViewSet,
     VehiculoViewSet,
 )
-from operaciones.views import DestinoViewSet, MapaRutasView, NotificacionViewSet, RutaViewSet
+from operaciones.views import DestinoProvinciaViewSet, DestinoViewSet, MapaRutasView, NotificacionViewSet, RutaViewSet
 from usuarios.views import LoginView, LogoutView, MeView, RefreshView, UsuarioViewSet
 
 router = DefaultRouter()
@@ -24,6 +24,7 @@ router.register("vehiculos", VehiculoViewSet, basename="vehiculo")
 router.register("motivos", MotivoViewSet, basename="motivo")
 router.register("plantillas", PlantillaImportacionViewSet, basename="plantilla")
 router.register("destinos", DestinoViewSet, basename="destino")
+router.register("destinos-provincia", DestinoProvinciaViewSet, basename="destino-provincia")
 router.register("rutas", RutaViewSet, basename="ruta")
 router.register("notificaciones", NotificacionViewSet, basename="notificacion")
 

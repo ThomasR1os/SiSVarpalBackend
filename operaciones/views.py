@@ -9,13 +9,16 @@ from rest_framework.views import APIView
 
 from catalogos.serializers import PuntoBreveSerializer
 from config.coordenadas import coordenada_texto
-from operaciones.models import Destino, Notificacion, Ruta
-from operaciones.plantillas_excel import plantilla_destinos, plantilla_rutas
+from operaciones.models import Destino, DestinoProvincia, EvidenciaProvincia, Notificacion, Ruta
+from operaciones.plantillas_excel import plantilla_destinos, plantilla_destinos_provincia, plantilla_rutas
 from operaciones.serializers import (
     CierreSerializer,
     CorregirCierreSerializer,
+    DestinoProvinciaSerializer,
+    DestinoProvinciaWriteSerializer,
     DestinoSerializer,
     DestinoWriteSerializer,
+    EvidenciaProvinciaSerializer,
     EvidenciaSerializer,
     GeoreferenciaSerializer,
     NotificacionSerializer,
@@ -28,7 +31,12 @@ from operaciones.serializers import (
     TrasladoConductorSerializer,
 )
 from operaciones.services.destinos import cerrar_destino, corregir_cierre, georeferenciar_destino, reprogramar_destino
-from operaciones.services.importacion import importar_destinos, importar_rutas
+from operaciones.services.destinos_provincia import (
+    adjuntar_evidencias_provincia,
+    destinos_provincia_visibles,
+    eliminar_evidencia_provincia,
+)
+from operaciones.services.importacion import importar_destinos, importar_destinos_provincia, importar_rutas
 from operaciones.services.rutas import (
     aplicar_orden,
     agregar_traslado,
@@ -184,6 +192,121 @@ class DestinoViewSet(viewsets.ModelViewSet):
             raise ValidationError({"cliente_id": ["Indique un cliente activo."]})
         resultado = importar_destinos(cliente=cliente, archivo=archivo, usuario=request.user)
         return Response(resultado)
+
+
+class DestinoProvinciaFilter(django_filters.FilterSet):
+    class Meta:
+        model = DestinoProvincia
+        fields = ["cliente", "fecha", "tipo_servicio", "modalidad", "zona", "estatus", "campana"]
+
+
+class DestinoProvinciaViewSet(viewsets.ModelViewSet):
+    filterset_class = DestinoProvinciaFilter
+    search_fields = [
+        "codigo_orden",
+        "campana",
+        "nombres",
+        "apellidos",
+        "dni",
+        "direccion",
+        "provincia",
+        "departamento",
+    ]
+    ordering_fields = ["fecha", "id", "codigo_orden", "estatus"]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_permissions(self):
+        if self.action == "evidencias" and self.request.method == "GET":
+            return [IsAuthenticated()]
+        if self.action in {
+            "create",
+            "update",
+            "partial_update",
+            "destroy",
+            "evidencias",
+            "eliminar_evidencia",
+            "importar",
+            "plantilla",
+        }:
+            return [IsAuthenticated(), EsAdministrador()]
+        return [IsAuthenticated()]
+
+    def get_queryset(self):
+        return destinos_provincia_visibles(self.request.user)
+
+    def get_serializer_class(self):
+        if self.action in {"create", "update", "partial_update"}:
+            return DestinoProvinciaWriteSerializer
+        return DestinoProvinciaSerializer
+
+    @action(detail=False, methods=["get"])
+    def plantilla(self, request):
+        return plantilla_destinos_provincia()
+
+    @action(detail=False, methods=["post"], parser_classes=[MultiPartParser, FormParser])
+    def importar(self, request):
+        archivo = request.FILES.get("archivo")
+        cliente_id = request.data.get("cliente_id")
+        if archivo is None:
+            raise ValidationError({"archivo": ["Adjunte el Excel."]})
+        from catalogos.models import Cliente
+
+        cliente = Cliente.objects.filter(pk=cliente_id, activo=True).first()
+        if cliente is None:
+            raise ValidationError({"cliente_id": ["Indique un cliente activo."]})
+        resultado = importar_destinos_provincia(cliente=cliente, archivo=archivo, usuario=request.user)
+        return Response(resultado)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        destino = serializer.save()
+        return Response(DestinoProvinciaSerializer(destino, context={"request": request}).data, status=201)
+
+    def update(self, request, *args, **kwargs):
+        destino = self.get_object()
+        serializer = self.get_serializer(destino, data=request.data, partial=kwargs.get("partial", False))
+        serializer.is_valid(raise_exception=True)
+        destino = serializer.save()
+        return Response(DestinoProvinciaSerializer(destino, context={"request": request}).data)
+
+    def destroy(self, request, *args, **kwargs):
+        destino = self.get_object()
+        for evidencia in list(destino.evidencias.all()):
+            eliminar_evidencia_provincia(evidencia)
+        destino.delete()
+        return Response(status=204)
+
+    @action(detail=True, methods=["get", "post"], parser_classes=[MultiPartParser, FormParser, JSONParser])
+    def evidencias(self, request, pk=None):
+        destino = self.get_object()
+        if request.method == "GET":
+            return Response(
+                EvidenciaProvinciaSerializer(
+                    destino.evidencias.all(),
+                    many=True,
+                    context={"request": request},
+                ).data
+            )
+        fotos = request.FILES.getlist("fotos")
+        creadas = adjuntar_evidencias_provincia(destino=destino, fotos=fotos, usuario=request.user)
+        return Response(
+            EvidenciaProvinciaSerializer(creadas, many=True, context={"request": request}).data,
+            status=201,
+        )
+
+    @action(
+        detail=True,
+        methods=["delete"],
+        url_path=r"evidencias/(?P<evidencia_id>[0-9]+)",
+    )
+    def eliminar_evidencia(self, request, pk=None, evidencia_id=None):
+        destino = self.get_object()
+        evidencia = EvidenciaProvincia.objects.filter(destino=destino, pk=evidencia_id).first()
+        if evidencia is None:
+            raise ValidationError({"evidencia_id": ["La evidencia no pertenece a este destino."]})
+        eliminar_evidencia_provincia(evidencia)
+        return Response(status=204)
 
 
 class RutaFilter(django_filters.FilterSet):
